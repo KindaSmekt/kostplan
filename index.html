@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#4b2c91">
+<title>Min kostplan</title>
+<meta name="description" content="En personlig kostplan med fem måltider, M1 till M5. Man väljer protein, kolhydrat, fett och övrigt i rullgardiner, skriver in gram och ser kalorier och makron räknas ihop per måltid och för hela dagen mot ett dagsmål. En dataflik listar livsmedel med kalorier, protein, kolhydrater och fett som går att redigera. Liknar en makrokalkylator eller matdagbok.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-title" content="Kostplan">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+/* VOICE: lugn, praktisk, som ett eget verktyg man använder varje dag
+   IDEA: kostschemat från coachen, fast levande: samma lila tabell som räknar själv
+   PICTURE: måltidskorten M1–M5 och dagens totalband med mätare är själva bilden
+   COLOUR and TYPE: djuplila fält, ljuslila kort, vit; Outfit rubriker, Inter text
+   LAYOUT: totalband överst, korten under i rutnät, två flikar längst ned på mobil */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#141019);--ink:light-dark(#1d1530,#efe9f7);--mut:light-dark(#6b5f80,#a99cbd);
+--pri:light-dark(#4b2c91,#2c1a58);--pri2:light-dark(#7d4fd0,#9a74e6);--card:light-dark(#f4ecfa,#1f1829);
+--line:light-dark(#dccbee,#352a45);--field:light-dark(#ffffff,#2a2136);--ok:light-dark(#2e7d4f,#6fd39a);--over:light-dark(#c0392b,#ff8a7a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 -apple-system,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:-apple-system,system-ui,sans-serif;margin:0;line-height:1.1}
+.top{background:var(--pri);color:#fff;padding:calc(18px + env(safe-area-inset-top)) max(4vw,16px) 22px}
+.top .row{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;max-width:1240px;margin:0 auto}
+.top h1{font-size:clamp(26px,6vw,40px)}
+.seg{display:inline-flex;background:rgba(255,255,255,.14);border-radius:999px;padding:3px}
+.seg button{border:0;background:none;color:#fff;font:600 14px -apple-system,system-ui,sans-serif;padding:8px 14px;min-height:36px;border-radius:999px;cursor:pointer}
+.seg button[aria-pressed=true]{background:#fff;color:#4b2c91}
+.tot{max-width:1240px;margin:16px auto 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.m{background:rgba(255,255,255,.1);border-radius:14px;padding:10px 12px}
+.m b{display:block;font:700 clamp(20px,5vw,30px) -apple-system,system-ui,sans-serif;white-space:nowrap}
+.m small{opacity:.85;font-size:13px;white-space:nowrap}
+.bar{height:6px;border-radius:9px;background:rgba(255,255,255,.2);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;background:#c9f2d7;border-radius:9px;transition:width .3s}
+.bar i.over{background:#ffb3a7}
+main{max-width:1240px;margin:0 auto;padding:18px max(4vw,16px)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:16px}
+.meal{background:var(--card);border:1px solid var(--line);border-radius:18px;overflow:hidden;display:flex;flex-direction:column}
+.meal header{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;background:var(--pri2);color:#fff}
+.meal header h2{font-size:24px}
+.meal header button{background:rgba(255,255,255,.18);color:#fff;border:0;border-radius:10px;font:500 13px -apple-system,system-ui,sans-serif;padding:6px 10px;min-height:32px;cursor:pointer}
+.cat{padding:10px 16px 4px;border-top:1px solid var(--line)}
+.cat:first-of-type{border-top:0}
+.cat h3{font:600 13px -apple-system,system-ui,sans-serif;color:var(--mut);margin-bottom:6px}
+.pick{display:grid;grid-template-columns:minmax(0,1fr) 92px;gap:8px;margin-bottom:6px}
+select,input{font:16px -apple-system,system-ui,sans-serif;color:var(--ink);background:var(--field);border:1px solid var(--line);border-radius:10px;padding:0 10px;min-height:44px;width:100%}
+select:focus-visible,input:focus-visible,button:focus-visible{outline:3px solid var(--pri2);outline-offset:2px}
+.g{position:relative}.g input{padding-right:30px;text-align:right}
+.g span{position:absolute;right:10px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:14px;pointer-events:none}
+.line{font-size:13px;color:var(--mut);margin:-2px 0 6px;min-height:1em}
+.sum{margin-top:auto;background:var(--pri);color:#fff;padding:12px 16px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.sum b{font:700 20px -apple-system,system-ui,sans-serif;white-space:nowrap}.sum span{font-size:14px;white-space:nowrap;opacity:.9}
+.grand{margin-top:18px;border-radius:18px;background:var(--pri);color:#fff;padding:16px}
+.grand h2{font-size:22px;margin-bottom:8px}
+.note{font-size:13px;color:var(--mut);margin:14px 0 0}
+.tabs{position:fixed;left:0;right:0;bottom:0;display:flex;justify-content:center;gap:8px;padding:8px 12px calc(8px + env(safe-area-inset-bottom));background:var(--bg);border-top:1px solid var(--line);z-index:5}
+.tabs a{flex:1;max-width:220px;text-align:center;text-decoration:none;color:var(--mut);font:600 15px -apple-system,system-ui,sans-serif;padding:12px;border-radius:12px}
+.tabs a[aria-current=page]{background:var(--card);color:var(--ink)}
+.btn{border:0;border-radius:12px;background:var(--pri2);color:#fff;font:600 15px -apple-system,system-ui,sans-serif;padding:0 16px;min-height:44px;cursor:pointer}
+.btn.ghost{background:var(--card);color:var(--ink);border:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th{text-align:left;font:600 13px -apple-system,system-ui,sans-serif;color:var(--mut);padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:6px;border-bottom:1px solid var(--line);vertical-align:middle}
+td input,td select{min-height:40px;padding:0 8px}
+td.n input{text-align:right;width:84px}
+.x{background:none;border:0;color:var(--over);font-size:22px;min-width:44px;min-height:44px;cursor:pointer}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+.status{font-size:13px;color:var(--mut)}
+[hidden]{display:none!important}
+@media(max-width:600px){.tot{grid-template-columns:repeat(2,minmax(0,1fr))}
+table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;padding-top:10px;color:var(--mut)}td.n input{width:100%}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<section class="top">
+  <div class="row">
+    <h1 id="title">Kostplan</h1>
+    <div class="seg" role="group" aria-label="Typ av dag">
+      <button id="dED" aria-pressed="true">Vilodag (ED)</button><button id="dTD" aria-pressed="false">Träningsdag (TD)</button>
+    </div>
+  </div>
+  <div class="tot" id="tot"></div>
+</section>
+
+<main id="vPlan">
+  <div class="grid" id="meals"></div>
+  <div class="grand" id="grand"></div>
+  <div class="tools"><button class="btn ghost" id="clearAll">Töm alla val</button><span class="status" id="st1"></span></div>
+  <p class="note">Välj ett alternativ per rad, precis som i kostplanen. När du väljer ett livsmedel fylls planens mängd i automatiskt, men du kan ändra den. Kryddor, örter och kalorifria smaksättningar är fria.</p>
+</main>
+
+<main id="vData" hidden>
+  <h2 style="font-size:28px;margin-bottom:6px">Livsmedel</h2>
+  <p class="note" style="margin:0 0 10px">Värden per 100 g, eller per styck där det står st. Värden märkta LV kommer från Livsmedelsverkets livsmedelsdatabas (nummer anges). Övriga är ungefärliga: kontrollera mot förpackningen. Ändra direkt i tabellen, allt sparas.</p>
+  <div class="tools"><button class="btn" id="addFood">Lägg till livsmedel</button><button class="btn ghost" id="resetFoods">Återställ startvärden</button><span class="status" id="st2"></span></div>
+  <details style="margin:0 0 14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">Säkerhetskopia</summary>
+  <p class="note" style="margin:4px 0 8px">Allt sparas bara i den här enheten. Kopiera texten och spara den i t.ex. Anteckningar. Klistra in den här för att återställa eller flytta till en annan enhet.</p>
+  <textarea id="bk" rows="4" style="width:100%;font:13px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--field);color:var(--ink)"></textarea>
+  <div class="tools"><button class="btn ghost" id="bkCopy">Kopiera</button><button class="btn ghost" id="bkLoad">Återställ från texten</button></div></details>
+  <table class="stack" id="ftab">
+    <thead><tr><th>Livsmedel</th><th>Grupp</th><th>Per</th><th>Kcal</th><th>Protein</th><th>Kolhydr.</th><th>Fett</th><th></th></tr></thead>
+    <tbody id="fbody"></tbody>
+  </table>
+</main>
+
+<nav class="tabs"><a href="#plan" id="tPlan">Kostplan</a><a href="#data" id="tData">Data</a></nav>
+
+<script>
+{
+const CATS=[['P','Protein (välj 1)'],['K','Kolhydrat (välj 1)'],['F','Fett (välj 1)'],['O','Övrigt']];
+const CATN={P:'Protein',K:'Kolhydrat',F:'Fett',O:'Övrigt'};
+// Startvärden per 100 g (eller per st). LV = Livsmedelsverkets livsmedelsdatabas, hämtat 2026-12-09.
+const DEF=[
+['whey','Whey 100','P','g',380,75,7,6,''],['aggvita','Äggvita','P','g',48,11.1,0.8,0,'LV 1227'],['kvarg','Lättkvarg/minikeso','P','g',64,10,5.2,0.2,'LV 3243'],['kalkon','Kalkon','P','g',106,24.1,0,0.9,'LV 1162'],
+['kyckling','Kyckling','P','g',115,21.5,0,3.1,'LV 1164'],['tonfisk','Tonfisk','P','g',106,24.1,0,1,'LV 1278'],['torsk','Torsk','P','g',78,18.2,0,0.5,'LV 1246'],['notfars','5% nötfärs','P','g',125,20,0,5,''],['lagfett','Lågfett% kött','P','g',120,21,0,4,''],
+['havre','Havregryn','K','g',375,9.5,64.1,7,'LV 702'],['rismjol','Rismjöl','K','g',358,5.8,80.2,0.5,'LV 810'],['majskakor','Majskakor','K','g',385,8,81,3,''],['brod','Bröd Pågen Levain','K','st',100,3,19.8,0.6,'LV 6084, 40 g/st'],
+['ris','Ris','K','g',354,7.5,78.2,0.7,'LV 2477'],['potatis','Potatis','K','g',81,1.8,16.8,0.1,'LV 230'],['sotpotatis','Sötpotatis','K','g',71,1.6,12.9,0.4,'LV 3765'],['bulgur','Bulgur','K','g',353,12.3,68.2,1.3,'LV 829'],['quinoa','Quinoa','K','g',356,14.4,56.8,6.1,'LV 7025'],
+['notsmor','Nötsmör','F','g',615,22.6,14.3,51,'LV 1559'],['agg','Ägg','F','st',75,6.7,0,5.4,'LV 1225, 55 g/st'],['avokado','Avokado','F','g',197,1.9,1.7,19.6,'LV 320'],['olivolja','Olivolja','F','g',884,0,0,100,'LV 35'],['kokosolja','Kokosolja','F','g',862,0,4.6,95.4,'LV 4'],
+['bar','Frysta bär','O','g',43,0.5,7.6,0.5,'LV 556'],['gronsaker','Frysta grönsaker','O','g',38,2.4,4.5,0.5,'LV 387'],['kimchi','Kimchi/surkål','O','g',17,0.9,2,0.2,'LV 406']
+].map(([id,name,cat,unit,kcal,p,k,f,src])=>({id,name,cat,unit,kcal,p,k,f,src}));
+// Planens förval: mängd per alternativ
+const A={P:{whey:30,aggvita:200,kvarg:150,kalkon:85},K:{havre:30,rismjol:35,majskakor:30,brod:1},F:{notsmor:20,agg:2,avokado:70},O:[['bar',50]]};
+const B={P:{kyckling:120,tonfisk:115,torsk:140,notfars:110,lagfett:110},K:{ris:50,potatis:250,sotpotatis:250,bulgur:55,quinoa:55},F:{olivolja:5,kokosolja:5},O:[['gronsaker',100],['kimchi',30]]};
+const MEALS=[['M1',A],['M2',B],['M3',A],['M4',B],['M5',A]];
+const GOAL={ED:{kcal:1900,p:168,k:177,f:56},TD:{kcal:2450,p:168,k:177,f:56}};
+
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r0=n=>Math.round(n);
+let over={};            // ändringar i livsmedel: id -> objekt eller {deleted:true}
+let state={day:'ED',sel:{}}; // sel: "M1.P" -> {id,g}
+let db=null,uid=null,store=null;
+
+const foods=()=>{const out=[];const seen=new Set();for(const d of DEF){seen.add(d.id);const o=over[d.id];if(o&&o.deleted)continue;out.push(o?{...d,...o}:d)}for(const id in over){if(!seen.has(id)&&!over[id].deleted)out.push({id,...over[id]})}return out};
+const byId=()=>Object.fromEntries(foods().map(f=>[f.id,f]));
+const calc=(f,g)=>{const m=f.unit==='st'?g:g/100;return{kcal:f.kcal*m,p:f.p*m,k:f.k*m,f:f.f*m}};
+const add=(a,b)=>({kcal:a.kcal+b.kcal,p:a.p+b.p,k:a.k+b.k,f:a.f+b.f});
+const Z={kcal:0,p:0,k:0,f:0};
+
+function rowsFor(plan){const r=[['P','P'],['K','K'],['F','F']];plan.O.forEach((_,i)=>r.push(['O','O'+i]));return r}
+
+function renderMeals(){
+  const F=foods(),M=byId();
+  $('meals').innerHTML=MEALS.map(([mn,plan])=>{
+    let lastCat='';
+    const rows=rowsFor(plan).map(([cat,key])=>{
+      const s=state.sel[mn+'.'+key]||{};
+      const planIds=cat==='O'?plan.O.map(x=>x[0]):Object.keys(plan[cat]);
+      const inPlan=F.filter(f=>f.cat===cat&&planIds.includes(f.id)),rest=F.filter(f=>f.cat===cat&&!planIds.includes(f.id));
+      const opt=f=>`<option value="${esc(f.id)}"${s.id===f.id?' selected':''}>${esc(f.name)}</option>`;
+      const f=M[s.id];const u=f?f.unit:'g';
+      const v=f&&s.g!==''&&s.g!=null?calc(f,+s.g):null;
+      const head=cat!==lastCat?`<h3>${esc(CATS.find(c=>c[0]===cat)[1])}</h3>`:'';lastCat=cat;
+      return `${head}<div class="pick"><select data-k="${mn}.${key}" aria-label="${mn} ${CATN[cat]}"><option value="">Välj…</option>${inPlan.length?`<optgroup label="Enligt planen">${inPlan.map(opt).join('')}</optgroup>`:''}${rest.length?`<optgroup label="Övriga">${rest.map(opt).join('')}</optgroup>`:''}</select>
+      <label class="g"><input type="number" inputmode="decimal" min="0" step="any" data-g="${mn}.${key}" value="${esc(s.g??'')}" aria-label="${mn} ${CATN[cat]} mängd"><span>${u}</span></label></div>
+      <div class="line">${v?`${r0(v.kcal)} kcal · P${r0(v.p)} K${r0(v.k)} F${r0(v.f)}`:''}</div>`;
+    });
+    // gruppera rader per kategori
+    const html=rowsFor(plan).map((r,i)=>({cat:r[0],h:rows[i]}));
+    let out='',cur='';html.forEach(x=>{if(x.cat!==cur){if(cur)out+='</div>';out+='<div class="cat">';cur=x.cat}out+=x.h});out+='</div>';
+    return `<article class="meal"><header><h2>${mn}</h2><button data-fill="${mn}">Fyll i planens första val</button></header>${out}<div class="sum" id="sum${mn}"></div></article>`;
+  }).join('');
+  renderTotals();
+}
+
+function mealTotal(mn,plan,M){let t={...Z};for(const[,key]of rowsFor(plan)){const s=state.sel[mn+'.'+key];const f=s&&M[s.id];if(f&&s.g!==''&&s.g!=null)t=add(t,calc(f,+s.g))}return t}
+function renderTotals(){
+  const M=byId();let all={...Z};
+  for(const[mn,plan]of MEALS){const t=mealTotal(mn,plan,M);all=add(all,t);const el=$('sum'+mn);if(el)el.innerHTML=`<b>${r0(t.kcal)} kcal</b><span>Protein ${r0(t.p)} g</span><span>Kolhydr. ${r0(t.k)} g</span><span>Fett ${r0(t.f)} g</span>`}
+  const g=GOAL[state.day];
+  const cell=(lab,val,goal,unit)=>{const pct=goal?Math.min(100,val/goal*100):0;const ov=goal&&val>goal*1.05;return `<div class="m"><small>${lab}</small><b>${r0(val)}${unit}</b><small>av ${goal}${unit}</small><div class="bar"><i class="${ov?'over':''}" style="width:${pct}%"></i></div></div>`};
+  $('tot').innerHTML=cell('Kalorier',all.kcal,g.kcal,'')+cell('Protein',all.p,g.p,' g')+cell('Kolhydrater',all.k,g.k,' g')+cell('Fett',all.f,g.f,' g');
+  const left=g.kcal-all.kcal;
+  $('grand').innerHTML=`<h2>Totalt hela dagen</h2><div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline"><b style="font:700 28px -apple-system,system-ui,sans-serif">${r0(all.kcal)} kcal</b><span>Protein ${r0(all.p)} g</span><span>Kolhydrater ${r0(all.k)} g</span><span>Fett ${r0(all.f)} g</span></div><p style="margin:8px 0 0;opacity:.9">${left>=0?`${r0(left)} kcal kvar till målet ${g.kcal} kcal (${state.day==='ED'?'vilodag':'träningsdag'}).`:`${r0(-left)} kcal över målet ${g.kcal} kcal.`}</p>`;
+  $('dED').setAttribute('aria-pressed',state.day==='ED');$('dTD').setAttribute('aria-pressed',state.day==='TD');
+}
+
+function renderFoods(){
+  $('fbody').innerHTML=foods().map(f=>`<tr data-id="${esc(f.id)}"><td><input data-f="name" value="${esc(f.name)}" aria-label="Namn"><small style="display:block;color:var(--mut);font-size:12px;margin-top:2px">${f.src&&!over[f.id]?esc('Källa: '+f.src):'Egen/okontrollerad'}</small></td>
+  <td><select data-f="cat" aria-label="Grupp">${Object.entries(CATN).map(([k,v])=>`<option value="${k}"${f.cat===k?' selected':''}>${v}</option>`).join('')}</select></td>
+  <td><select data-f="unit" aria-label="Per"><option value="g"${f.unit!=='st'?' selected':''}>100 g</option><option value="st"${f.unit==='st'?' selected':''}>1 st</option></select></td>
+  ${['kcal','p','k','f'].map(x=>`<td class="n"><input type="number" inputmode="decimal" step="any" min="0" data-f="${x}" value="${esc(f[x])}" aria-label="${x}"></td>`).join('')}
+  <td><button class="x" data-del="${esc(f.id)}" aria-label="Ta bort ${esc(f.name)}">×</button></td></tr>`).join('');
+}
+
+// ---- lagring ----
+const LS='kostplan.v1';
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({over,state}))}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){over=d.over||{};state={day:'ED',sel:{},...d.state}}}catch(e){}}
+let busy={},pend={};
+function put(key,val){ // en skrivning i taget per dokument
+  saveLocal();if(!store)return;pend[key]=val;if(busy[key])return;
+  const run=()=>{if(!(key in pend)){busy[key]=false;return}const v=pend[key];delete pend[key];busy[key]=true;
+    const ref=store.doc(key);(v===null?ref.delete():ref.set(v)).then(()=>{status('Sparat');run()},e=>{status('Kunde inte spara: '+(e&&e.message||e));busy[key]=false})};
+  run();
+}
+function status(t){$('st1').textContent=t;$('st2').textContent=t}
+const saveState=()=>put('state',{day:state.day,sel:state.sel});
+const saveOver=()=>put('foods',{over});
+
+// ---- händelser ----
+$('meals').addEventListener('change',e=>{
+  const k=e.target.dataset.k;if(!k)return;const[mn,key]=k.split('.');const id=e.target.value;
+  const plan=MEALS.find(m=>m[0]===mn)[1];const cat=key[0];
+  let g='';if(id){g=cat==='O'?(plan.O.find(x=>x[0]===id)||[])[1]:plan[cat][id];if(g==null)g=byId()[id].unit==='st'?1:100}
+  if(id)state.sel[k]={id,g};else delete state.sel[k];
+  saveState();renderMeals();
+});
+$('meals').addEventListener('input',e=>{
+  const k=e.target.dataset.g;if(!k)return;const s=state.sel[k];if(!s)return;s.g=e.target.value;
+  const f=byId()[s.id];const line=e.target.closest('.pick').nextElementSibling;
+  const v=s.g!==''?calc(f,+s.g):null;line.textContent=v?`${r0(v.kcal)} kcal · P${r0(v.p)} K${r0(v.k)} F${r0(v.f)}`:'';
+  renderTotals();clearTimeout(window.__t);window.__t=setTimeout(saveState,500);
+});
+$('meals').addEventListener('click',e=>{
+  const mn=e.target.dataset.fill;if(!mn)return;const plan=MEALS.find(m=>m[0]===mn)[1];
+  for(const c of['P','K','F']){const[id,g]=Object.entries(plan[c])[0];state.sel[mn+'.'+c]={id,g}}
+  plan.O.forEach(([id,g],i)=>state.sel[mn+'.O'+i]={id,g});saveState();renderMeals();
+});
+$('dED').onclick=()=>{state.day='ED';saveState();renderTotals()};
+$('dTD').onclick=()=>{state.day='TD';saveState();renderTotals()};
+$('clearAll').onclick=()=>{if($('clearAll').dataset.sure){state.sel={};saveState();renderMeals();$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure}else{$('clearAll').textContent='Tryck igen för att tömma';$('clearAll').dataset.sure=1;setTimeout(()=>{$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure},3000)}};
+
+$('fbody').addEventListener('change',e=>{
+  const tr=e.target.closest('tr');const fld=e.target.dataset.f;if(!tr||!fld)return;const id=tr.dataset.id;
+  const cur=byId()[id];let v=e.target.value;if(['kcal','p','k','f'].includes(fld))v=v===''?0:+v;
+  over[id]={...(over[id]||{}),...cur,[fld]:v};delete over[id].id;saveOver();renderMeals();
+});
+$('fbody').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;over[id]={deleted:true};
+  for(const k in state.sel)if(state.sel[k].id===id)delete state.sel[k];saveOver();saveState();renderFoods();renderMeals()});
+$('addFood').onclick=()=>{const id='u'+Date.now().toString(36);over[id]={name:'Nytt livsmedel',cat:'P',unit:'g',kcal:0,p:0,k:0,f:0};saveOver();renderFoods();renderMeals();
+  const inp=document.querySelector(`tr[data-id="${id}"] input`);if(inp){inp.focus();inp.select()}};
+$('resetFoods').onclick=()=>{const b=$('resetFoods');if(b.dataset.sure){over={};saveOver();renderFoods();renderMeals();b.textContent='Återställ startvärden';delete b.dataset.sure}else{b.textContent='Tryck igen: dina ändringar försvinner';b.dataset.sure=1;setTimeout(()=>{b.textContent='Återställ startvärden';delete b.dataset.sure},3000)}};
+
+function route(){const d=location.hash==='#data';$('vPlan').hidden=d;$('vData').hidden=!d;$('tPlan').toggleAttribute('aria-current',!d);$('tData').toggleAttribute('aria-current',d);
+  if(d){$('tData').setAttribute('aria-current','page');renderFoods()}else $('tPlan').setAttribute('aria-current','page');$('title').textContent=d?'Data':'Kostplan';$('tot').hidden=d;document.querySelector('.seg').hidden=d;window.scrollTo(0,0)}
+addEventListener('hashchange',route);
+$('bkCopy').onclick=async()=>{const t=JSON.stringify({over,state});$('bk').value=t;try{await navigator.clipboard.writeText(t);status('Kopierat')}catch(e){$('bk').select();status('Markera och kopiera texten')}};
+$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!d||typeof d!=='object'||!d.state)throw 0;over=d.over||{};state={day:'ED',sel:{},...d.state};saveLocal();renderFoods();renderMeals();status('Återställt')}catch(e){status('Texten gick inte att läsa')}};
+
+loadLocal();renderMeals();route();
+status('Sparas i telefonen');
+
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(()=>{});
+
+}
+</script>
+</body>
+</html>
