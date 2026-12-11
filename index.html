@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#4b2c91">
 <title>Min kostplan</title>
-<meta name="description" content="En personlig kostplan med fem måltider, M1 till M5. Man väljer protein, kolhydrat, fett och övrigt i rullgardiner, skriver in gram och ser kalorier och makron räknas ihop per måltid och för hela dagen mot ett dagsmål. En dataflik listar livsmedel med kalorier, protein, kolhydrater och fett som går att redigera. Liknar en makrokalkylator eller matdagbok.">
+<meta name="description" content="En personlig kostplan med fem måltider, M1 till M5. Man väljer protein, kolhydrat, fett och övrigt i rullgardiner, skriver in gram och ser kalorier och makron räknas ihop per måltid och för hela dagen mot ett dagsmål. Dagarna sparas och en översiktsflik visar staplar för kalorier och protein per dag. En dataflik listar livsmedel med kalorier, protein, kolhydrater och fett som går att redigera. Liknar en makrokalkylator eller matdagbok.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Kostplan">
@@ -72,6 +72,18 @@ td.n input{text-align:right;width:84px}
 .tools{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
 .status{font-size:13px;color:var(--mut)}
 [hidden]{display:none!important}
+.dnav{max-width:1240px;margin:14px auto 0;display:flex;align-items:center;gap:6px}
+.dnav b{font:600 17px -apple-system,system-ui,sans-serif;min-width:0;flex:0 1 auto;text-align:center;padding:0 4px}
+.dnav button{background:rgba(255,255,255,.14);color:#fff;border:0;border-radius:12px;min-width:44px;min-height:44px;font:600 22px -apple-system,system-ui,sans-serif;cursor:pointer}
+.dnav button:disabled{opacity:.35}.dnav .today{font-size:14px;padding:0 12px;margin-left:auto}
+.seg2{display:inline-flex;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px;margin-bottom:12px}
+.seg2 button{border:0;background:none;color:var(--ink);font:600 14px -apple-system,system-ui,sans-serif;padding:8px 14px;min-height:40px;border-radius:999px;cursor:pointer}
+.seg2 button[aria-pressed=true]{background:var(--pri2);color:#fff}
+.avg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:8px}
+.avg div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.avg b{display:block;font:700 clamp(18px,5vw,24px) -apple-system,system-ui,sans-serif}.avg small{color:var(--mut);font-size:13px}
+.ch{font-size:20px;margin:18px 0 6px}
+.fig{position:relative;height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.fig text{font:12px -apple-system,system-ui,sans-serif;fill:var(--mut)}
 .pick.ed{grid-template-columns:minmax(0,1fr) 92px 44px}
 .addrow{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
 .addrow select{flex:1}
@@ -91,15 +103,25 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
       <button id="dED" aria-pressed="true">Vilodag (ED)</button><button id="dTD" aria-pressed="false">Träningsdag (TD)</button>
     </div>
   </div>
+  <div class="dnav" id="dnav"><button id="dPrev" aria-label="Föregående dag">‹</button><b id="dLabel"></b><button id="dNext" aria-label="Nästa dag">›</button><button id="dToday" class="today">Idag</button></div>
   <div class="tot" id="tot"></div>
 </section>
 
 <main id="vPlan">
   <div class="tools" id="editTop" hidden style="margin-top:0"><button class="btn" id="editDone">Klar</button><span class="status">Redigeringsläge: byt namn, lägg till och ta bort rader och måltider.</span></div>
+  <div class="tools" id="copyBox" hidden style="margin-top:0"><button class="btn" id="copyPrev"></button></div>
   <div class="grid" id="meals"></div>
   <div class="grand" id="grand"></div>
   <div class="tools"><button class="btn" id="editBtn" aria-pressed="false">Redigera måltider</button><button class="btn ghost" id="addMeal" hidden>Lägg till måltid</button><button class="btn ghost" id="clearAll">Töm alla val</button><span class="status" id="st1"></span></div>
   <p class="note">Välj ett livsmedel per rad. Om måltiden har en mängd i planen fylls den i automatiskt, men du kan ändra den. Tryck på Redigera måltider för att lägga till eller ta bort måltider och rader. Kryddor, örter och kalorifria smaksättningar är fria.</p>
+</main>
+
+<main id="vOv" hidden>
+  <div class="seg2" role="group" aria-label="Period"><button data-r="7">7 dagar</button><button data-r="14" aria-pressed="true">14 dagar</button><button data-r="30">30 dagar</button></div>
+  <div id="avg" class="avg"></div>
+  <h2 class="ch">Kalorier per dag</h2><div class="fig"><svg id="cK" role="img" aria-label="Kalorier per dag"></svg></div>
+  <h2 class="ch">Protein per dag</h2><div class="fig"><svg id="cP" role="img" aria-label="Protein per dag"></svg></div>
+  <p class="note">Staplarna visar dina sparade dagar. Den streckade linjen är dagens mål (vilodag eller träningsdag). Dagar utan inmatning lämnas tomma. Tryck på en stapel för att öppna dagen.</p>
 </main>
 
 <main id="vData" hidden>
@@ -120,7 +142,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   </table>
 </main>
 
-<nav class="tabs"><a href="#plan" id="tPlan">Kostplan</a><a href="#data" id="tData">Data</a></nav>
+<nav class="tabs"><a href="#plan" id="tPlan">Kostplan</a><a href="#oversikt" id="tOv">Översikt</a><a href="#data" id="tData">Data</a></nav>
 
 <script>
 {
@@ -145,8 +167,15 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=n=>Math.round(n);
 let over={};            // ändringar i livsmedel: id -> objekt eller {deleted:true}
-let state={day:'ED',sel:{},plan:defPlan()}; // sel: "M1.P" -> {id,g}
-let editing=false;const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+let state={days:{},plan:defPlan()}; // sel: "M1.P" -> {id,g}
+let editing=false;
+const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const today=()=>iso(new Date());let view=today();
+const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return iso(d)};
+function cd(){if(!state.days)state.days={};if(!state.days[view])state.days[view]={sel:{},day:'ED'};return state.days[view]}
+const hasData=d=>d&&d.sel&&Object.keys(d.sel).length>0;
+function migrate(){if(!state.days)state.days={};if(state.sel){if(Object.keys(state.sel).length&&!state.days[today()])state.days[today()]={sel:state.sel,day:state.day||'ED'};delete state.sel;delete state.day}if(!state.plan||!state.plan.meals)state.plan=defPlan()}const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const cats=()=>state.plan.cats,catName=id=>(cats().find(c=>c.id===id)||{}).name||'?';
 let db=null,uid=null,store=null;
 
@@ -161,7 +190,7 @@ function renderMeals(){
   $('meals').innerHTML=state.plan.meals.map(meal=>{
     const mn=meal.id;let out='',cur=null;
     meal.rows.forEach(row=>{
-      const k=mn+'.'+row.id,s=state.sel[k]||{},cat=row.cat;
+      const k=mn+'.'+row.id,s=cd().sel[k]||{},cat=row.cat;
       const inPlan=F.filter(f=>f.cat===cat&&meal.def&&f.id in meal.def),rest=F.filter(f=>f.cat===cat&&!(meal.def&&f.id in meal.def));
       const opt=f=>`<option value="${esc(f.id)}"${s.id===f.id?' selected':''}>${esc(f.name)}</option>`;
       const f=M[s.id];const u=f?f.unit:'g';const v=f&&s.g!==''&&s.g!=null?calc(f,+s.g):null;
@@ -180,18 +209,49 @@ function renderMeals(){
   renderTotals();
 }
 
-function mealTotal(meal,M){let t={...Z};for(const row of meal.rows){const s=state.sel[meal.id+'.'+row.id];const f=s&&M[s.id];if(f&&s.g!==''&&s.g!=null)t=add(t,calc(f,+s.g))}return t}
+const DN=['sön','mån','tis','ons','tors','fre','lör'],MN=['jan','feb','mar','apr','maj','jun','jul','aug','sep','okt','nov','dec'];
+const label=k=>{const d=parse(k);const t=today();const pre=k===t?'Idag, ':k===shift(t,-1)?'Igår, ':'';return pre+DN[d.getDay()]+' '+d.getDate()+' '+MN[d.getMonth()]};
+function prevWithData(){const ks=Object.keys(state.days).filter(k=>k!==view&&hasData(state.days[k])).sort();return ks.filter(k=>k<view).pop()||ks.pop()}
+function renderNav(){$('dLabel').textContent=label(view);$('dNext').disabled=view>=today();$('dToday').hidden=view===today();
+  const p=prevWithData();const show=!hasData(cd())&&!!p;$('copyBox').hidden=!show;if(show)$('copyPrev').textContent='Kopiera valen från '+label(p).replace(/^(Idag|Igår), /,'')}
+function go(k){if(k>today())return;const old=view;view=k;if(old!==k&&state.days[old]&&!hasData(state.days[old]))delete state.days[old];renderMeals()}
+function mealTotal(meal,M){let t={...Z};for(const row of meal.rows){const s=cd().sel[meal.id+'.'+row.id];const f=s&&M[s.id];if(f&&s.g!==''&&s.g!=null)t=add(t,calc(f,+s.g))}return t}
 function renderTotals(){
   const M=byId();let all={...Z};
   for(const meal of state.plan.meals){const t=mealTotal(meal,M);all=add(all,t);const el=$('sum'+meal.id);if(el)el.innerHTML=`<b>${r0(t.kcal)} kcal</b><span>Protein ${r0(t.p)} g</span><span>Kolhydr. ${r0(t.k)} g</span><span>Fett ${r0(t.f)} g</span>`}
-  const g=GOAL[state.day];
+  const g=GOAL[cd().day];
   const cell=(lab,val,goal,unit)=>{const pct=goal?Math.min(100,val/goal*100):0;const ov=goal&&val>goal*1.05;return `<div class="m"><small>${lab}</small><b>${r0(val)}${unit}</b><small>av ${goal}${unit}</small><div class="bar"><i class="${ov?'over':''}" style="width:${pct}%"></i></div></div>`};
   $('tot').innerHTML=cell('Kalorier',all.kcal,g.kcal,'')+cell('Protein',all.p,g.p,' g')+cell('Kolhydrater',all.k,g.k,' g')+cell('Fett',all.f,g.f,' g');
   const left=g.kcal-all.kcal;
-  $('grand').innerHTML=`<h2>Totalt hela dagen</h2><div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline"><b style="font:700 28px -apple-system,system-ui,sans-serif">${r0(all.kcal)} kcal</b><span>Protein ${r0(all.p)} g</span><span>Kolhydrater ${r0(all.k)} g</span><span>Fett ${r0(all.f)} g</span></div><p style="margin:8px 0 0;opacity:.9">${left>=0?`${r0(left)} kcal kvar till målet ${g.kcal} kcal (${state.day==='ED'?'vilodag':'träningsdag'}).`:`${r0(-left)} kcal över målet ${g.kcal} kcal.`}</p>`;
-  $('dED').setAttribute('aria-pressed',state.day==='ED');$('dTD').setAttribute('aria-pressed',state.day==='TD');
+  $('grand').innerHTML=`<h2>Totalt hela dagen</h2><div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline"><b style="font:700 28px -apple-system,system-ui,sans-serif">${r0(all.kcal)} kcal</b><span>Protein ${r0(all.p)} g</span><span>Kolhydrater ${r0(all.k)} g</span><span>Fett ${r0(all.f)} g</span></div><p style="margin:8px 0 0;opacity:.9">${left>=0?`${r0(left)} kcal kvar till målet ${g.kcal} kcal (${cd().day==='ED'?'vilodag':'träningsdag'}).`:`${r0(-left)} kcal över målet ${g.kcal} kcal.`}</p>`;
+  renderNav();$('dED').setAttribute('aria-pressed',cd().day==='ED');$('dTD').setAttribute('aria-pressed',cd().day==='TD');
 }
 
+let range=14;
+function renderOv(){
+  const t=today(),keys=[];for(let i=range-1;i>=0;i--)keys.push(shift(t,-i));
+  const pts=keys.map(k=>{const d=state.days[k];const ok=hasData(d)&&d.tot;return{k,kcal:ok?d.tot.kcal:null,p:ok?d.tot.p:null,goal:GOAL[(d&&d.day)||'ED']}});
+  const w=pts.filter(x=>x.kcal!=null),n=w.length,av=f=>n?r0(w.reduce((a,x)=>a+x[f],0)/n):0;
+  $('avg').innerHTML=`<div><small>Snitt kalorier</small><b>${n?av('kcal'):'–'}</b><small>kcal per dag</small></div><div><small>Snitt protein</small><b>${n?av('p')+' g':'–'}</b><small>per dag</small></div><div><small>Ifyllda dagar</small><b>${n}/${range}</b><small>dagar</small></div>`;
+  for(const b of document.querySelectorAll('.seg2 button'))b.setAttribute('aria-pressed',+b.dataset.r===range);
+  chart($('cK'),pts,'kcal','kcal');chart($('cP'),pts,'p','g');
+}
+function chart(svg,pts,f,unit){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const L=40,Rr=8,T=12,B=26,iw=W-L-Rr,ih=H-T-B;
+  const gk=f==='kcal'?'kcal':'p';const max=Math.max(1,...pts.map(x=>x[f]||0),...pts.map(x=>x.goal[gk]))*1.1;
+  const y=v=>T+ih-v/max*ih,bw=iw/pts.length,step=max>1000?500:max>200?50:max>100?25:10;
+  let h='';for(let v=0;v<=max;v+=step)h+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const every=pts.length>14?(W<520?7:5):(W<520?2:1);
+  pts.forEach((x,i)=>{const cx=L+i*bw;
+    if(x[f]!=null){const ov=x[f]>x.goal[gk]*1.05;h+=`<rect data-day="${x.k}" x="${cx+bw*.15}" y="${y(x[f])}" width="${bw*.7}" height="${Math.max(0,T+ih-y(x[f]))}" rx="3" fill="${ov?'var(--over)':'var(--pri2)'}" style="cursor:pointer"><title>${x.k}: ${x[f]} ${unit}</title></rect>`;
+      if(pts.length<=14&&W>=420)h+=`<text x="${cx+bw/2}" y="${y(x[f])-4}" text-anchor="middle">${x[f]}</text>`}
+    h+=`<line x1="${cx}" x2="${cx+bw}" y1="${y(x.goal[gk])}" y2="${y(x.goal[gk])}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".55"/>`;
+    if(i%every===0||i===pts.length-1){const d=parse(x.k);h+=`<text x="${cx+bw/2}" y="${H-8}" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`}});
+  svg.innerHTML=h;
+}
+const roOv=new ResizeObserver(()=>{if(!$('vOv').hidden)renderOv()});roOv.observe($('cK'));
+document.querySelector('.seg2').addEventListener('click',e=>{const r=e.target.dataset.r;if(r){range=+r;renderOv()}});
+$('vOv').addEventListener('click',e=>{const k=e.target.closest('[data-day]')?.dataset.day;if(k){view=k;location.hash='#plan'}});
 function renderFoods(){
   $('fbody').innerHTML=foods().map(f=>`<tr data-id="${esc(f.id)}"><td><input data-f="name" value="${esc(f.name)}" aria-label="Namn"><small style="display:block;color:var(--mut);font-size:12px;margin-top:2px">${f.src&&!over[f.id]?esc('Källa: '+f.src):'Egen/okontrollerad'}</small></td>
   <td><select data-f="cat" aria-label="Grupp">${cats().map(c=>`<option value="${esc(c.id)}"${f.cat===c.id?' selected':''}>${esc(c.name)}</option>`).join('')}${cats().some(c=>c.id===f.cat)?'':'<option selected value="">Ingen kategori</option>'}</select></td>
@@ -203,7 +263,7 @@ function renderFoods(){
 // ---- lagring ----
 const LS='kostplan.v1';
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({over,state}))}catch(e){}}
-function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){over=d.over||{};state={day:'ED',sel:{},...d.state};if(!state.plan||!state.plan.meals)state.plan=defPlan()}}catch(e){}}
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'null');if(d){over=d.over||{};state={...d.state};migrate()}}catch(e){}}
 let busy={},pend={};
 function put(key,val){ // en skrivning i taget per dokument
   saveLocal();if(!store)return;pend[key]=val;if(busy[key])return;
@@ -212,7 +272,9 @@ function put(key,val){ // en skrivning i taget per dokument
   run();
 }
 function status(t){$('st1').textContent=t;$('st2').textContent=t}
-const saveState=()=>put('state',{day:state.day,sel:state.sel,plan:state.plan});
+function saveState(){const M=byId();for(const k in state.days){const d=state.days[k];if(!hasData(d)&&k!==view){delete state.days[k];continue}
+  if(k===view){let t={...Z};for(const m of state.plan.meals)t=add(t,mealTotal(m,M));d.tot={kcal:r0(t.kcal),p:r0(t.p),k:r0(t.k),f:r0(t.f)}}}
+  put('state',{days:state.days,plan:state.plan})}
 function renderCats(){$('cats').innerHTML=cats().map(c=>`<div class="catrow"><input data-cat="${esc(c.id)}" value="${esc(c.name)}" aria-label="Kategorins namn"><button class="x" data-delcat="${esc(c.id)}" aria-label="Ta bort ${esc(c.name)}">×</button></div>`).join('')}
 const saveOver=()=>put('foods',{over});
 
@@ -222,11 +284,11 @@ $('meals').addEventListener('change',e=>{
   if(t.dataset.mname){const m=state.plan.meals.find(x=>x.id===t.dataset.mname);if(m){m.name=t.value.trim()||m.name;saveState()}return}
   const k=t.dataset.k;if(!k)return;const id=t.value;const mn=k.slice(0,k.indexOf('.'));const meal=state.plan.meals.find(m=>m.id===mn);
   let g='';if(id){g=meal&&meal.def?meal.def[id]:null;if(g==null)g=byId()[id].unit==='st'?1:100}
-  if(id)state.sel[k]={id,g};else delete state.sel[k];
+  if(id)cd().sel[k]={id,g};else delete cd().sel[k];
   saveState();renderMeals();
 });
 $('meals').addEventListener('input',e=>{
-  const k=e.target.dataset.g;if(!k)return;const s=state.sel[k];if(!s)return;s.g=e.target.value;
+  const k=e.target.dataset.g;if(!k)return;const s=cd().sel[k];if(!s)return;s.g=e.target.value;
   const f=byId()[s.id];const line=e.target.closest('.pick').nextElementSibling;
   const v=s.g!==''?calc(f,+s.g):null;line.textContent=v?`${r0(v.kcal)} kcal · P${r0(v.p)} K${r0(v.k)} F${r0(v.f)}`:'';
   renderTotals();clearTimeout(window.__t);window.__t=setTimeout(saveState,500);
@@ -234,10 +296,10 @@ $('meals').addEventListener('input',e=>{
 const twice=(btn,label,msg,fn)=>{if(btn.dataset.sure){fn()}else{btn.dataset.sure=1;btn.textContent=msg;setTimeout(()=>{if(btn.isConnected){delete btn.dataset.sure;btn.textContent=label}},3000)}};
 $('meals').addEventListener('click',e=>{
   const t=e.target.closest('button');if(!t)return;const d=t.dataset;
-  if(d.delrow){const[mn,rid]=[d.delrow.slice(0,d.delrow.indexOf('.')),d.delrow.slice(d.delrow.indexOf('.')+1)];const m=state.plan.meals.find(x=>x.id===mn);m.rows=m.rows.filter(r=>r.id!==rid);delete state.sel[d.delrow];saveState();renderMeals()}
+  if(d.delrow){const[mn,rid]=[d.delrow.slice(0,d.delrow.indexOf('.')),d.delrow.slice(d.delrow.indexOf('.')+1)];const m=state.plan.meals.find(x=>x.id===mn);m.rows=m.rows.filter(r=>r.id!==rid);delete cd().sel[d.delrow];saveState();renderMeals()}
   if(d.addrow){const m=state.plan.meals.find(x=>x.id===d.addrow);const cat=t.previousElementSibling.value;if(!cat)return;
     const idx=m.rows.map(r=>r.cat).lastIndexOf(cat);const row={id:'r'+uid2(),cat};if(idx<0)m.rows.push(row);else m.rows.splice(idx+1,0,row);saveState();renderMeals()}
-  if(d.delmeal)twice(t,'Ta bort måltid','Tryck igen',()=>{state.plan.meals=state.plan.meals.filter(x=>x.id!==d.delmeal);for(const k in state.sel)if(k.startsWith(d.delmeal+'.'))delete state.sel[k];saveState();renderMeals()});
+  if(d.delmeal)twice(t,'Ta bort måltid','Tryck igen',()=>{state.plan.meals=state.plan.meals.filter(x=>x.id!==d.delmeal);for(const k in cd().sel)if(k.startsWith(d.delmeal+'.'))delete cd().sel[k];saveState();renderMeals()});
 });
 $('editBtn').onclick=()=>{editing=true;renderMeals();window.scrollTo(0,0)};
 $('editDone').onclick=()=>{editing=false;renderMeals()};
@@ -250,9 +312,11 @@ $('cats').addEventListener('click',e=>{const id=e.target.dataset.delcat;if(!id)r
   if(nf||nr){status(`Kan inte ta bort: används av ${nf} livsmedel och ${nr} rader`);return}
   state.plan.cats=cats().filter(c=>c.id!==id);saveState();renderCats();renderFoods();renderMeals()});
 $('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;cats().push({id:'c'+uid2(),name:n});$('newCat').value='';saveState();renderCats();renderFoods();renderMeals();status('Kategori tillagd')};
-$('dED').onclick=()=>{state.day='ED';saveState();renderTotals()};
-$('dTD').onclick=()=>{state.day='TD';saveState();renderTotals()};
-$('clearAll').onclick=()=>{if($('clearAll').dataset.sure){state.sel={};saveState();renderMeals();$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure}else{$('clearAll').textContent='Tryck igen för att tömma';$('clearAll').dataset.sure=1;setTimeout(()=>{$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure},3000)}};
+$('dPrev').onclick=()=>go(shift(view,-1));$('dNext').onclick=()=>go(shift(view,1));$('dToday').onclick=()=>go(today());
+$('copyPrev').onclick=()=>{const p=prevWithData();if(!p)return;const src=state.days[p];state.days[view]={sel:JSON.parse(JSON.stringify(src.sel)),day:src.day||'ED'};saveState();renderMeals()};
+$('dED').onclick=()=>{cd().day='ED';saveState();renderTotals()};
+$('dTD').onclick=()=>{cd().day='TD';saveState();renderTotals()};
+$('clearAll').onclick=()=>{if($('clearAll').dataset.sure){cd().sel={};saveState();renderMeals();$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure}else{$('clearAll').textContent='Tryck igen för att tömma';$('clearAll').dataset.sure=1;setTimeout(()=>{$('clearAll').textContent='Töm alla val';delete $('clearAll').dataset.sure},3000)}};
 
 $('fbody').addEventListener('change',e=>{
   const tr=e.target.closest('tr');const fld=e.target.dataset.f;if(!tr||!fld)return;const id=tr.dataset.id;
@@ -260,16 +324,19 @@ $('fbody').addEventListener('change',e=>{
   over[id]={...(over[id]||{}),...cur,[fld]:v};delete over[id].id;saveOver();renderMeals();
 });
 $('fbody').addEventListener('click',e=>{const id=e.target.dataset.del;if(!id)return;over[id]={deleted:true};
-  for(const k in state.sel)if(state.sel[k].id===id)delete state.sel[k];saveOver();saveState();renderFoods();renderMeals()});
+  for(const dk in state.days){const sl=state.days[dk].sel;for(const k in sl)if(sl[k].id===id)delete sl[k]}saveOver();saveState();renderFoods();renderMeals()});
 $('addFood').onclick=()=>{const id='u'+Date.now().toString(36);over[id]={name:'Nytt livsmedel',cat:(cats()[0]||{}).id||'',unit:'g',kcal:0,p:0,k:0,f:0};saveOver();renderFoods();renderMeals();
   const inp=document.querySelector(`tr[data-id="${id}"] input`);if(inp){inp.focus();inp.select()}};
 $('resetFoods').onclick=()=>{const b=$('resetFoods');if(b.dataset.sure){over={};saveOver();renderFoods();renderMeals();b.textContent='Återställ startvärden';delete b.dataset.sure}else{b.textContent='Tryck igen: dina ändringar försvinner';b.dataset.sure=1;setTimeout(()=>{b.textContent='Återställ startvärden';delete b.dataset.sure},3000)}};
 
-function route(){const d=location.hash==='#data';$('vPlan').hidden=d;$('vData').hidden=!d;$('tPlan').toggleAttribute('aria-current',!d);$('tData').toggleAttribute('aria-current',d);
-  if(d){$('tData').setAttribute('aria-current','page');renderFoods();renderCats()}else $('tPlan').setAttribute('aria-current','page');$('title').textContent=d?'Data':'Kostplan';$('tot').hidden=d;document.querySelector('.seg').hidden=d;window.scrollTo(0,0)}
+function route(){const h=location.hash,d=h==='#data',o=h==='#oversikt',pl=!d&&!o;
+  $('vPlan').hidden=!pl;$('vData').hidden=!d;$('vOv').hidden=!o;
+  for(const[id,on]of[['tPlan',pl],['tOv',o],['tData',d]]){if(on)$(id).setAttribute('aria-current','page');else $(id).removeAttribute('aria-current')}
+  $('title').textContent=d?'Data':o?'Översikt':'Kostplan';$('tot').hidden=!pl;$('dnav').hidden=!pl;document.querySelector('.seg').hidden=!pl;
+  if(d){renderFoods();renderCats()}if(o)renderOv();if(pl)renderMeals();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
 $('bkCopy').onclick=async()=>{const t=JSON.stringify({over,state});$('bk').value=t;try{await navigator.clipboard.writeText(t);status('Kopierat')}catch(e){$('bk').select();status('Markera och kopiera texten')}};
-$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!d||typeof d!=='object'||!d.state)throw 0;over=d.over||{};state={day:'ED',sel:{},...d.state};if(!state.plan||!state.plan.meals)state.plan=defPlan();saveLocal();renderCats();renderFoods();renderMeals();status('Återställt')}catch(e){status('Texten gick inte att läsa')}};
+$('bkLoad').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!d||typeof d!=='object'||!d.state)throw 0;over=d.over||{};state={...d.state};migrate();saveLocal();renderCats();renderFoods();renderMeals();status('Återställt')}catch(e){status('Texten gick inte att läsa')}};
 
 loadLocal();renderMeals();route();
 status('Sparas i telefonen');
