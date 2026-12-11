@@ -6,7 +6,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#4b2c91">
 <title>Min kostplan</title>
-<meta name="description" content="En personlig kostplan med fem måltider, M1 till M5. Man väljer protein, kolhydrat, fett och övrigt i rullgardiner, skriver in gram och ser kalorier och makron räknas ihop per måltid och för hela dagen mot ett dagsmål. Dagarna sparas och en översiktsflik visar staplar för kalorier och protein per dag. En dataflik listar livsmedel med kalorier, protein, kolhydrater och fett som går att redigera. Liknar en makrokalkylator eller matdagbok.">
+<meta name="description" content="En personlig kostplan med fem måltider, M1 till M5. Man väljer protein, kolhydrat, fett och övrigt i rullgardiner, skriver in gram och ser kalorier och makron räknas ihop per måltid och för hela dagen mot ett dagsmål. Dagarna sparas, vikt och kroppsmått kan loggas, och en översiktsflik visar staplar för kalorier och protein samt kurvor för vikt och mått. En dataflik listar livsmedel med kalorier, protein, kolhydrater och fett som går att redigera. Liknar en makrokalkylator eller matdagbok.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="apple-mobile-web-app-title" content="Kostplan">
@@ -83,6 +83,11 @@ td.n input{text-align:right;width:84px}
 .avg div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 12px}.avg b{display:block;font:700 clamp(18px,5vw,24px) -apple-system,system-ui,sans-serif}.avg small{color:var(--mut);font-size:13px}
 .ch{font-size:20px;margin:18px 0 6px}
 .fig{position:relative;height:240px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.body{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:16px}
+.body h2{font-size:20px;margin-bottom:10px}
+.bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
+.bgrid label{font-size:13px;color:var(--mut);font-weight:600}.bgrid .g{display:block;margin-top:4px}.bgrid .g span{font-size:13px}
+.legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-bottom:4px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
 .fig text{font:12px -apple-system,system-ui,sans-serif;fill:var(--mut)}
 .pick.ed{grid-template-columns:minmax(0,1fr) 92px 44px}
 .addrow{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
@@ -109,6 +114,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 
 <main id="vPlan">
   <div class="tools" id="editTop" hidden style="margin-top:0"><button class="btn" id="editDone">Klar</button><span class="status">Redigeringsläge: byt namn, lägg till och ta bort rader och måltider.</span></div>
+  <section class="body"><h2>Vikt och mått</h2><div class="bgrid" id="bodyIn"></div><p class="note" style="margin:6px 0 0">Fyll i det du har mätt i dag. Tomma fält och missade dagar hoppas över i översikten.</p></section>
   <div class="tools" id="copyBox" hidden style="margin-top:0"><button class="btn" id="copyPrev"></button></div>
   <div class="grid" id="meals"></div>
   <div class="grand" id="grand"></div>
@@ -117,10 +123,12 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 </main>
 
 <main id="vOv" hidden>
-  <div class="seg2" role="group" aria-label="Period"><button data-r="7">7 dagar</button><button data-r="14" aria-pressed="true">14 dagar</button><button data-r="30">30 dagar</button></div>
+  <div class="seg2" role="group" aria-label="Period"><button data-r="7">7 dagar</button><button data-r="14" aria-pressed="true">14 dagar</button><button data-r="30">30 dagar</button><button data-r="90">90 dagar</button></div>
   <div id="avg" class="avg"></div>
   <h2 class="ch">Kalorier per dag</h2><div class="fig"><svg id="cK" role="img" aria-label="Kalorier per dag"></svg></div>
   <h2 class="ch">Protein per dag</h2><div class="fig"><svg id="cP" role="img" aria-label="Protein per dag"></svg></div>
+  <h2 class="ch">Vikt</h2><div id="wInfo" class="note" style="margin:0 0 6px"></div><div class="fig"><svg id="cW" role="img" aria-label="Vikt över tid"></svg></div>
+  <h2 class="ch">Kroppsmått</h2><div class="legend" id="mLeg"></div><div class="fig"><svg id="cM" role="img" aria-label="Kroppsmått över tid"></svg></div>
   <p class="note">Staplarna visar dina sparade dagar. Den streckade linjen är dagens mål (vilodag eller träningsdag). Dagar utan inmatning lämnas tomma. Tryck på en stapel för att öppna dagen.</p>
 </main>
 
@@ -167,15 +175,20 @@ const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const r0=n=>Math.round(n);
 let over={};            // ändringar i livsmedel: id -> objekt eller {deleted:true}
-let state={days:{},plan:defPlan()}; // sel: "M1.P" -> {id,g}
+let state={days:{},body:{},plan:defPlan()}; // sel: "M1.P" -> {id,g}
 let editing=false;
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 const parse=k=>{const[y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
 const today=()=>iso(new Date());let view=today();
 const shift=(k,n)=>{const d=parse(k);d.setDate(d.getDate()+n);return iso(d)};
 function cd(){if(!state.days)state.days={};if(!state.days[view])state.days[view]={sel:{},day:'ED'};return state.days[view]}
+const BM=[['vikt','Vikt','kg'],['byst','Byst','cm'],['midja','Midja','cm'],['buk','Buk','cm'],['stuss','Stuss','cm']];
+const MCOL={byst:'#7d4fd0',midja:'#2e9d6a',buk:'#e08a1e',stuss:'#2a7bd4'};
+function renderBody(){const b=(state.body||{})[view]||{};const a=document.activeElement;
+  if(a&&a.dataset&&a.dataset.bm&&$('bodyIn').contains(a))return;
+  $('bodyIn').innerHTML=BM.map(([k,n,u])=>`<label>${n}<span class="g"><input type="text" inputmode="decimal" autocomplete="off" data-bm="${k}" value="${esc(b[k]!=null?String(b[k]).replace('.',','):'')}" aria-label="${n} i ${u}"><span>${u}</span></span></label>`).join('')}
 const hasData=d=>d&&d.sel&&Object.keys(d.sel).length>0;
-function migrate(){if(!state.days)state.days={};if(state.sel){if(Object.keys(state.sel).length&&!state.days[today()])state.days[today()]={sel:state.sel,day:state.day||'ED'};delete state.sel;delete state.day}if(!state.plan||!state.plan.meals)state.plan=defPlan()}const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
+function migrate(){if(!state.days)state.days={};if(!state.body)state.body={};if(state.sel){if(Object.keys(state.sel).length&&!state.days[today()])state.days[today()]={sel:state.sel,day:state.day||'ED'};delete state.sel;delete state.day}if(!state.plan||!state.plan.meals)state.plan=defPlan()}const uid2=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const cats=()=>state.plan.cats,catName=id=>(cats().find(c=>c.id===id)||{}).name||'?';
 let db=null,uid=null,store=null;
 
@@ -205,7 +218,7 @@ function renderMeals(){
     const addrow=editing?`<div class="addrow"><select data-newcat="${esc(mn)}" aria-label="Kategori för ny rad">${cats().map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn ghost" data-addrow="${esc(mn)}">Lägg till rad</button></div>`:'';
     return `<article class="meal"><header>${head}</header>${out}${addrow}<div class="sum" id="sum${esc(mn)}"></div></article>`;
   }).join('');
-  $('addMeal').hidden=!editing;$('editTop').hidden=!editing;$('editBtn').hidden=editing;
+  renderBody();$('addMeal').hidden=!editing;$('editTop').hidden=!editing;$('editBtn').hidden=editing;
   renderTotals();
 }
 
@@ -235,6 +248,11 @@ function renderOv(){
   $('avg').innerHTML=`<div><small>Snitt kalorier</small><b>${n?av('kcal'):'–'}</b><small>kcal per dag</small></div><div><small>Snitt protein</small><b>${n?av('p')+' g':'–'}</b><small>per dag</small></div><div><small>Ifyllda dagar</small><b>${n}/${range}</b><small>dagar</small></div>`;
   for(const b of document.querySelectorAll('.seg2 button'))b.setAttribute('aria-pressed',+b.dataset.r===range);
   chart($('cK'),pts,'kcal','kcal');chart($('cP'),pts,'p','g');
+  const B=state.body||{},bk=keys.filter(k=>B[k]);
+  const ws=bk.filter(k=>B[k].vikt!=null);
+  $('wInfo').textContent=ws.length?`Senast ${String(B[ws[ws.length-1]].vikt).replace('.',',')} kg`+(ws.length>1?`, ${(B[ws[ws.length-1]].vikt-B[ws[0]].vikt>0?'+':'')}${(B[ws[ws.length-1]].vikt-B[ws[0]].vikt).toFixed(1).replace('.',',')} kg under perioden`:''):'Ingen vikt inmatad under perioden.';
+  $('mLeg').innerHTML=BM.slice(1).map(([k,n])=>`<span><i style="background:${MCOL[k]}"></i>${n}</span>`).join('');
+  lines($('cW'),keys,[{k:'vikt',c:'var(--pri2)'}],'kg');lines($('cM'),keys,BM.slice(1).map(([k])=>({k,c:MCOL[k]})),'cm');
 }
 function chart(svg,pts,f,unit){
   const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const L=40,Rr=8,T=12,B=26,iw=W-L-Rr,ih=H-T-B;
@@ -246,9 +264,22 @@ function chart(svg,pts,f,unit){
     if(x[f]!=null){const ov=x[f]>x.goal[gk]*1.05;h+=`<rect data-day="${x.k}" x="${cx+bw*.15}" y="${y(x[f])}" width="${bw*.7}" height="${Math.max(0,T+ih-y(x[f]))}" rx="3" fill="${ov?'var(--over)':'var(--pri2)'}" style="cursor:pointer"><title>${x.k}: ${x[f]} ${unit}</title></rect>`;
       if(pts.length<=14&&W>=420)h+=`<text x="${cx+bw/2}" y="${y(x[f])-4}" text-anchor="middle">${x[f]}</text>`}
     h+=`<line x1="${cx}" x2="${cx+bw}" y1="${y(x.goal[gk])}" y2="${y(x.goal[gk])}" stroke="var(--ink)" stroke-dasharray="4 3" opacity=".55"/>`;
-    if(i%every===0||i===pts.length-1){const d=parse(x.k);h+=`<text x="${cx+bw/2}" y="${H-8}" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`}});
+    if((i%every===0&&pts.length-1-i>=every*.6)||i===pts.length-1){const d=parse(x.k);h+=`<text x="${cx+bw/2}" y="${H-8}" text-anchor="middle">${d.getDate()}/${d.getMonth()+1}</text>`}});
   svg.innerHTML=h;
 }
+function lines(svg,keys,series,unit){
+  const W=svg.clientWidth,H=svg.clientHeight;if(!W)return;const L=40,Rr=10,T=12,B=26,iw=W-L-Rr,ih=H-T-B;const BD=state.body||{};
+  const vals=[];for(const s of series)for(const k of keys){const v=BD[k]&&BD[k][s.k];if(v!=null)vals.push(v)}
+  const x=i=>L+(keys.length>1?i/(keys.length-1)*iw:iw/2);let h='';
+  if(!vals.length){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle">Inga värden under perioden</text>`;return}
+  let lo=Math.min(...vals),hi=Math.max(...vals);const pad=Math.max(1,(hi-lo)*.15);lo=Math.floor(lo-pad);hi=Math.ceil(hi+pad);
+  const y=v=>T+ih-(v-lo)/(hi-lo)*ih;const span=hi-lo,step=span>40?10:span>16?5:span>6?2:1;
+  for(let v=Math.ceil(lo/step)*step;v<=hi;v+=step)h+=`<line x1="${L}" x2="${W-Rr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}</text>`;
+  const every=Math.ceil(keys.length/(W<520?5:8));keys.forEach((k,i)=>{const last=i===keys.length-1;if((i%every===0&&keys.length-1-i>=every*.6)||last){const d=parse(k);h+=`<text x="${x(i)}" y="${H-8}" text-anchor="${last?'end':i===0?'start':'middle'}">${d.getDate()}/${d.getMonth()+1}</text>`}});
+  for(const s of series){const p=[];keys.forEach((k,i)=>{const v=BD[k]&&BD[k][s.k];if(v!=null)p.push([x(i),y(v),k,v])});if(!p.length)continue;
+    if(p.length>1)h+=`<polyline fill="none" stroke="${s.c}" stroke-width="2.5" stroke-linejoin="round" points="${p.map(q=>q[0]+','+q[1]).join(' ')}"/>`;
+    h+=p.map(q=>`<circle cx="${q[0]}" cy="${q[1]}" r="4" fill="${s.c}"><title>${q[2]}: ${q[3]} ${unit}</title></circle>`).join('')}
+  svg.innerHTML=h}
 const roOv=new ResizeObserver(()=>{if(!$('vOv').hidden)renderOv()});roOv.observe($('cK'));
 document.querySelector('.seg2').addEventListener('click',e=>{const r=e.target.dataset.r;if(r){range=+r;renderOv()}});
 $('vOv').addEventListener('click',e=>{const k=e.target.closest('[data-day]')?.dataset.day;if(k){view=k;location.hash='#plan'}});
@@ -274,7 +305,7 @@ function put(key,val){ // en skrivning i taget per dokument
 function status(t){$('st1').textContent=t;$('st2').textContent=t}
 function saveState(){const M=byId();for(const k in state.days){const d=state.days[k];if(!hasData(d)&&k!==view){delete state.days[k];continue}
   if(k===view){let t={...Z};for(const m of state.plan.meals)t=add(t,mealTotal(m,M));d.tot={kcal:r0(t.kcal),p:r0(t.p),k:r0(t.k),f:r0(t.f)}}}
-  put('state',{days:state.days,plan:state.plan})}
+  put('state',{days:state.days,body:state.body,plan:state.plan})}
 function renderCats(){$('cats').innerHTML=cats().map(c=>`<div class="catrow"><input data-cat="${esc(c.id)}" value="${esc(c.name)}" aria-label="Kategorins namn"><button class="x" data-delcat="${esc(c.id)}" aria-label="Ta bort ${esc(c.name)}">×</button></div>`).join('')}
 const saveOver=()=>put('foods',{over});
 
@@ -312,6 +343,9 @@ $('cats').addEventListener('click',e=>{const id=e.target.dataset.delcat;if(!id)r
   if(nf||nr){status(`Kan inte ta bort: används av ${nf} livsmedel och ${nr} rader`);return}
   state.plan.cats=cats().filter(c=>c.id!==id);saveState();renderCats();renderFoods();renderMeals()});
 $('addCat').onclick=()=>{const n=$('newCat').value.trim();if(!n)return;cats().push({id:'c'+uid2(),name:n});$('newCat').value='';saveState();renderCats();renderFoods();renderMeals();status('Kategori tillagd')};
+$('bodyIn').addEventListener('input',e=>{const k=e.target.dataset.bm;if(!k)return;if(!state.body)state.body={};const b={...(state.body[view]||{})};
+  const v=e.target.value.replace(',','.');if(v===''||isNaN(+v))delete b[k];else b[k]=+v;if(Object.keys(b).length)state.body[view]=b;else delete state.body[view];
+  clearTimeout(window.__bt);window.__bt=setTimeout(saveState,400)});
 $('dPrev').onclick=()=>go(shift(view,-1));$('dNext').onclick=()=>go(shift(view,1));$('dToday').onclick=()=>go(today());
 $('copyPrev').onclick=()=>{const p=prevWithData();if(!p)return;const src=state.days[p];state.days[view]={sel:JSON.parse(JSON.stringify(src.sel)),day:src.day||'ED'};saveState();renderMeals()};
 $('dED').onclick=()=>{cd().day='ED';saveState();renderTotals()};
