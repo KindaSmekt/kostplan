@@ -88,6 +88,7 @@ td.n input{text-align:right;width:84px}
 .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px}
 .bgrid label{font-size:13px;color:var(--mut);font-weight:600}.bgrid .g{display:block;margin-top:4px}.bgrid .g span{font-size:13px}
 .legend{display:flex;flex-wrap:wrap;gap:6px 14px;font-size:14px;margin-bottom:4px}.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.remind{display:flex;flex-wrap:wrap;align-items:center;gap:10px;justify-content:space-between;background:#fff4d6;color:#4a3500;border-radius:14px;padding:10px 14px;margin-bottom:14px}
 .fig text{font:12px -apple-system,system-ui,sans-serif;fill:var(--mut)}
 .pick.ed{grid-template-columns:minmax(0,1fr) 92px 44px}
 .addrow{display:flex;gap:8px;padding:10px 16px;border-top:1px solid var(--line)}
@@ -115,6 +116,7 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
 <main id="vPlan">
   <div class="tools" id="editTop" hidden style="margin-top:0"><button class="btn" id="editDone">Klar</button><span class="status">Redigeringsläge: byt namn, lägg till och ta bort rader och måltider.</span></div>
   <section class="body"><h2>Vikt och mått</h2><div class="bgrid" id="bodyIn"></div><p class="note" style="margin:6px 0 0">Fyll i det du har mätt i dag. Tomma fält och missade dagar hoppas över i översikten.</p></section>
+  <div class="remind" id="remind" hidden><span id="remindTxt"></span><button class="btn" id="remindBtn">Spara kopia nu</button></div>
   <div class="tools" id="copyBox" hidden style="margin-top:0"><button class="btn" id="copyPrev"></button></div>
   <div class="grid" id="meals"></div>
   <div class="grand" id="grand"></div>
@@ -140,10 +142,14 @@ table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-bl
   <p class="note" style="margin:4px 0 8px">Kategorierna styr vilka livsmedel som syns i varje rad. Ändra namn direkt i rutan. En kategori kan bara tas bort när inga livsmedel eller rader använder den.</p>
   <div id="cats"></div>
   <div class="tools"><input id="newCat" placeholder="Ny kategori, t.ex. Mellanmål" aria-label="Ny kategori" style="flex:1;min-width:180px"><button class="btn" id="addCat">Lägg till</button></div></details>
-  <details style="margin:0 0 14px"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">Säkerhetskopia</summary>
+  <details style="margin:0 0 14px" open id="bkSec"><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600">Säkerhetskopia</summary>
+  <p class="note" id="bkLast" style="margin:4px 0 8px"></p>
+  <div class="tools"><button class="btn" id="bkFile">Spara till Filer</button><label class="btn ghost" style="display:inline-flex;align-items:center;cursor:pointer">Återställ från fil<input type="file" id="bkIn" accept=".json,application/json,text/plain" hidden></label></div>
+  <p class="note" style="margin:0 0 8px">På iPhone öppnas delningsmenyn: välj Spara i Filer, gärna i iCloud Drive. Återställning ersätter allt som finns i appen nu.</p>
+  <details><summary style="cursor:pointer;min-height:44px;display:flex;align-items:center;font-size:14px">Som text i stället</summary>
   <p class="note" style="margin:4px 0 8px">Allt sparas bara i den här enheten. Kopiera texten och spara den i t.ex. Anteckningar. Klistra in den här för att återställa eller flytta till en annan enhet.</p>
   <textarea id="bk" rows="4" style="width:100%;font:13px ui-monospace,monospace;border:1px solid var(--line);border-radius:10px;padding:8px;background:var(--field);color:var(--ink)"></textarea>
-  <div class="tools"><button class="btn ghost" id="bkCopy">Kopiera</button><button class="btn ghost" id="bkLoad">Återställ från texten</button></div></details>
+  <div class="tools"><button class="btn ghost" id="bkCopy">Kopiera</button><button class="btn ghost" id="bkLoad">Återställ från texten</button></div></details></details>
   <table class="stack" id="ftab">
     <thead><tr><th>Livsmedel</th><th>Grupp</th><th>Per</th><th>Kcal</th><th>Protein</th><th>Kolhydr.</th><th>Fett</th><th></th></tr></thead>
     <tbody id="fbody"></tbody>
@@ -218,7 +224,7 @@ function renderMeals(){
     const addrow=editing?`<div class="addrow"><select data-newcat="${esc(mn)}" aria-label="Kategori för ny rad">${cats().map(c=>`<option value="${esc(c.id)}">${esc(c.name)}</option>`).join('')}</select><button class="btn ghost" data-addrow="${esc(mn)}">Lägg till rad</button></div>`:'';
     return `<article class="meal"><header>${head}</header>${out}${addrow}<div class="sum" id="sum${esc(mn)}"></div></article>`;
   }).join('');
-  renderBody();$('addMeal').hidden=!editing;$('editTop').hidden=!editing;$('editBtn').hidden=editing;
+  renderBody();renderBk();$('addMeal').hidden=!editing;$('editTop').hidden=!editing;$('editBtn').hidden=editing;
   renderTotals();
 }
 
@@ -369,7 +375,18 @@ function route(){const h=location.hash,d=h==='#data',o=h==='#oversikt',pl=!d&&!o
   $('title').textContent=d?'Data':o?'Översikt':'Kostplan';$('tot').hidden=!pl;$('dnav').hidden=!pl;document.querySelector('.seg').hidden=!pl;
   if(d){renderFoods();renderCats()}if(o)renderOv();if(pl)renderMeals();window.scrollTo(0,0)}
 addEventListener('hashchange',route);
-$('bkCopy').onclick=async()=>{const t=JSON.stringify({over,state});$('bk').value=t;try{await navigator.clipboard.writeText(t);status('Kopierat')}catch(e){$('bk').select();status('Markera och kopiera texten')}};
+const backedUp=()=>{state.lastBackup=Date.now();saveState();renderBk()};
+function renderBk(){const lb=state.lastBackup;const any=Object.values(state.days||{}).some(hasData)||Object.keys(state.body||{}).length;
+  const dd=lb?Math.floor((Date.now()-lb)/864e5):null;
+  $('bkLast').textContent=lb?`Senaste säkerhetskopia: ${dd===0?'idag':dd===1?'igår':dd+' dagar sedan'}.`:'Ingen säkerhetskopia gjord ännu.';
+  const show=any&&(dd===null||dd>=7);$('remind').hidden=!show;if(show)$('remindTxt').textContent=lb?`Det var ${dd} dagar sedan du sparade en säkerhetskopia.`:'Du har inte sparat någon säkerhetskopia ännu.'}
+async function saveFile(){const name=`kostplan-${today()}.json`;const prev=state.lastBackup;state.lastBackup=Date.now();const blob=new Blob([JSON.stringify({over,state})],{type:'application/json'});
+  try{const f=new File([blob],name,{type:'application/json'});
+    if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f],title:name});backedUp();status('Säkerhetskopian är sparad');return}}catch(e){if(e&&e.name==='AbortError'){state.lastBackup=prev;status('Avbrutet, ingen kopia sparad');return}}
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);backedUp();status('Filen laddades ned')}
+$('bkFile').onclick=saveFile;$('remindBtn').onclick=saveFile;
+$('bkIn').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const d=JSON.parse(await f.text());if(!d||typeof d!=='object'||!d.state)throw 0;over=d.over||{};state={...d.state};migrate();saveLocal();renderCats();renderFoods();renderMeals();renderBk();status('Återställt från '+f.name)}catch(err){status('Filen gick inte att läsa')}e.target.value=''};
+$('bkCopy').onclick=async()=>{const t=JSON.stringify({over,state});$('bk').value=t;try{await navigator.clipboard.writeText(t);backedUp();status('Kopierat')}catch(e){$('bk').select();status('Markera och kopiera texten')}};
 $('bkLoad').onclick=()=>{try{const d=JSON.parse($('bk').value);if(!d||typeof d!=='object'||!d.state)throw 0;over=d.over||{};state={...d.state};migrate();saveLocal();renderCats();renderFoods();renderMeals();status('Återställt')}catch(e){status('Texten gick inte att läsa')}};
 
 loadLocal();renderMeals();route();
